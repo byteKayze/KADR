@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360">
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#0b1017"/><stop offset="1" stop-color="#162230"/></linearGradient>
+    <linearGradient id="accent"><stop stop-color="#5af0bb"/><stop offset="1" stop-color="#62b8ff"/></linearGradient>
+    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" stroke="#60778c" stroke-opacity=".13"/></pattern>
+  </defs>
+  <rect x="1" y="1" width="1198" height="358" rx="26" fill="url(#bg)" stroke="#314459" stroke-width="2"/>
+  <rect x="2" y="2" width="1196" height="356" rx="25" fill="url(#grid)"/>
+  <g transform="translate(78 78)" stroke-linecap="round" stroke-linejoin="round">
+    <rect width="204" height="204" rx="42" fill="#141e2b" stroke="#425269" stroke-width="2"/>
+    <path d="M46 63V44h19M139 44h19v19M46 141v19h19M139 160h19v-19" fill="none" stroke="url(#accent)" stroke-width="7"/>
+    <path d="M102 66v72m-27-27 27 27 27-27" fill="none" stroke="url(#accent)" stroke-width="10"/>
+  </g>
+  <text x="332" y="142" fill="#8deed0" font-family="monospace" font-size="18" letter-spacing="5">DIRECT VIDEO / RUST</text>
+  <text x="326" y="236" fill="#f3f7fa" font-family="sans-serif" font-weight="800" font-size="102" letter-spacing="3">KADR</text>
+  <text x="337" y="279" fill="#aebed0" font-family="monospace" font-size="22" letter-spacing="1">MP4 · WINDOWS X64 · CLI</text>
+  <g stroke="url(#accent)" stroke-width="3" fill="none"><path d="M1046 85h70v70M1116 205v70h-70"/></g>
+</svg>

@@ -1,0 +1,17 @@
+[package]
+name = "directvideo"
+version = "0.1.6-rc2"
+edition = "2021"
+license = "MIT"
+[dependencies]
+ureq = { version = "=2.12.1", default-features = false, features = ["native-tls"] }
+native-tls = "0.2"
+ctrlc = "3.4"
+tempfile = "3.20"
+url = "2.5"
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true
+codegen-units = 1

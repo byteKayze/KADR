@@ -1,0 +1,162 @@
+[
+  {
+    "name": "01-360-landscape-tail.mp4",
+    "bytes": 132651,
+    "sha256": "c478691c8833a2b8901859d85568d65c3167436fff5d4f576bf5f5945962c119",
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 640,
+        "height": 360
+      }
+    ],
+    "duration": "1.000000"
+  },
+  {
+    "name": "02-480-landscape-faststart.mp4",
+    "bytes": 243301,
+    "sha256": "e5022435da35c8674b6a80a660972d1d7ed6df78b52158d44a3c405d18305e80",
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 854,
+        "height": 480
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio"
+      }
+    ],
+    "duration": "1.000000"
+  },
+  {
+    "name": "03-720-landscape-tail.mp4",
+    "bytes": 584926,
+    "sha256": "88bd07d959b2b7c1b2377dd14a3f2f4ac4261f600c710232937d9676fd1f65c5",
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio"
+      }
+    ],
+    "duration": "1.000000"
+  },
+  {
+    "name": "04-1080-landscape-faststart.mp4",
+    "bytes": 965013,
+    "sha256": "f4d757d9f9c82b6a23cd66465c1f561b52abfebe12f6c8bb2caa69489cf85c70",
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1920,
+        "height": 1080
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio"
+      }
+    ],
+    "duration": "1.000000"
+  },
+  {
+    "name": "05-portrait-360.mp4",
+    "bytes": 122691,
+    "sha256": "3d76a150e718f28a3e483d0928e1512cf5e4b3da67d41c43335b4f14c652e1ae",
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 360,
+        "height": 640
+      }
+    ],
+    "duration": "1.000000"
+  },
+  {
+    "name": "06-square-480.mp4",
+    "bytes": 185095,
+    "sha256": "ef0249633f535c86ebac5e4e2e182594905225e9fe9fb09cb6379159c596e17c",
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 480,
+        "height": 480
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio"
+      }
+    ],
+    "duration": "2.000000"
+  },
+  {
+    "name": "07-tall-720.mp4",
+    "bytes": 457801,
+    "sha256": "793ba413855af2231d8b4bf3f98b1bf6bbbf15dbea60ec91ac3efbb678b51365",
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 720,
+        "height": 1280
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio"
+      }
+    ],
+    "duration": "1.000000"
+  },
+  {
+    "name": "08-tiny-160x90.mp4",
+    "bytes": 32570,
+    "sha256": "b5965c8c2854ecfb4c49c48551c2fc3d8316cfb26f22e209af5a893cd5285b39",
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 160,
+        "height": 90
+      }
+    ],
+    "duration": "2.000000"
+  },
+  {
+    "name": "09-1440-landscape.mp4",
+    "bytes": 1705686,
+    "sha256": "93917ecb10f60fcd8df58240fdda2acfca0185be657bfd476aaa7a0722f5a5e6",
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 2560,
+        "height": 1440
+      }
+    ],
+    "duration": "1.000000"
+  },
+  {
+    "name": "10-2160-landscape.mp4",
+    "bytes": 2571480,
+    "sha256": "7b5aad02a105d011226192fc53e26f033f949f1f6c4925c973dbd24ff6da5f88",
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 3840,
+        "height": 2160
+      }
+    ],
+    "duration": "1.000000"
+  }
+]

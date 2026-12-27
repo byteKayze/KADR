@@ -1,0 +1,36 @@
+--- tui-original.rs
++++ src/tui.rs
+@@ -31,7 +31,7 @@
+ }
+ pub fn banner(w: &mut impl Write, color: bool) -> io::Result<()> {
+     writeln!(w, "{}", styled("  +-------------------------------------------------------+",CYAN,color))?;
+-    writeln!(w, "  |{:<55}|", "  K A D R  /  VIDEO DOWNLOADER              v0.1")?;
++    writeln!(w, "  |{:<55}|", "  K A D R  /  VIDEO DOWNLOADER              v0.1.5")?;
+     writeln!(w, "{}", styled("  +-------------------------------------------------------+",CYAN,color))?;
+     writeln!(w, "  {}",styled("01 LINK  >  02 QUALITY  >  03 SAVE",DIM,color))?;
+     writeln!(w, "  Authorized downloads only. No DRM bypass.\n")
+@@ -44,12 +44,13 @@
+     if trimmed.eq_ignore_ascii_case("q") || trimmed.eq_ignore_ascii_case("quit") { return Ok(None); }
+     Ok(Some(trimmed.to_owned()))
+ }
+-pub fn prompt_url(r: &mut impl BufRead, w: &mut impl Write) -> io::Result<Option<String>> {
++pub fn prompt_url(r: &mut impl BufRead, w: &mut impl Write) -> io::Result<Option<String>> { prompt_url_with_mode(r,w,false) }
++pub fn prompt_url_with_mode(r: &mut impl BufRead, w: &mut impl Write, local_test:bool) -> io::Result<Option<String>> {
+     loop {
+-        let Some(url) = input(r,w,"[01 LINK] Paste HTTPS video URL (q = quit): ")? else { return Ok(None); };
+-        if url.len() <= 8192 && url.starts_with("https://") && url.len() > 8
++        let Some(url) = input(r,w,if local_test {"[01 LINK] Paste literal loopback fixture URL (q = quit): "}else{"[01 LINK] Paste HTTPS video URL (q = quit): "})? else { return Ok(None); };
++        if url.len() <= 8192 && (if local_test{directvideo::is_local_fixture_url(&url)}else{url.starts_with("https://") && url.len() > 8})
+             && !url.chars().any(|ch| ch.is_control() || ch.is_whitespace()) { return Ok(Some(url)); }
+-        writeln!(w,"  [!] A valid HTTPS link is required. Try again.")?;
++        writeln!(w,"  [!] A valid HTTPS or literal-localhost fixture link is required. Try again.")?;
+     }
+ }
+ /// Explicit opt-in; blank, no, EOF or quit are false. UI does not establish permission by itself.
+@@ -165,5 +166,6 @@
+  #[test] fn redirected_no_control(){let mut p=ProgressRenderer::new(Vec::new(),false,false);p.draw(1,Some(2)).unwrap();p.draw(2,Some(2)).unwrap();let line=String::from_utf8(p.end().unwrap()).unwrap();assert!(!line.contains('\x1b'));assert!(!line.contains('\r'));assert!(line.contains("verifying"));}
+  #[test] fn success_only_explicit(){let mut w=vec![];show_success(&mut w,Path::new("test.mp4"),1024,false).unwrap();assert!(String::from_utf8(w).unwrap().contains("DOWNLOAD COMPLETE"));}
+  #[test] fn authorization_explicit_yes_only(){let mut w=vec![];for b in [b"\n".as_slice(),b"n\n",b"q\n",b""]{assert!(!prompt_authorization(&mut Cursor::new(b),&mut w).unwrap());}assert!(prompt_authorization(&mut Cursor::new(b"wrong\ny\n"),&mut w).unwrap());}
++ #[test] fn local_fixture_only(){let mut w=vec![]; let cases=b"http://localhost.evil/vid.mp4\nhttp://127.1/vid.mp4\nhttp://localhost@evil/vid.mp4\nhttp://localhost:0/vid.mp4\nhttp://127.0.0.1:8080/vid.mp4\n";assert_eq!(prompt_url_with_mode(&mut Cursor::new(cases),&mut w,true).unwrap().as_deref(),Some("http://127.0.0.1:8080/vid.mp4"));}
+  #[test] fn banner_plain(){let mut w=vec![];banner(&mut w,false).unwrap();assert!(w.is_ascii());assert!(!w.contains(&27));}
+ }
