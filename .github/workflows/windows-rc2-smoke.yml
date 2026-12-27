@@ -1,0 +1,31 @@
+name: Windows RC2 smoke test
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/windows-rc2-smoke.yml"
+      - "tests/windows-smoke.py"
+      - "downloads/KADR-0.1.6-rc2.exe"
+      - "fixtures/silent.mp4"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact-candidate:
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - name: Fetch exact public commit
+        shell: pwsh
+        run: |
+          git clone --quiet https://github.com/byteKayze/KADR.git repo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Set-Location repo
+          git checkout --quiet --detach $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify published binary and first-attempt local download
+        shell: pwsh
+        working-directory: repo
+        run: |
+          python tests/windows-smoke.py downloads/KADR-0.1.6-rc2.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
