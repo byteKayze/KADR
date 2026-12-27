@@ -78,6 +78,7 @@ class Win:
             ("TerminateProcess", BOOL, [H, C.c_uint]),
             ("CloseHandle", BOOL, [H]),
             ("GetStdHandle", H, [D]),
+            ("SetStdHandle", BOOL, [D, H]),
             ("GetConsoleMode", BOOL, [H, LPD]),
             ("SetConsoleMode", BOOL, [H, D]),
             ("WriteConsoleInputW", BOOL, [H, C.POINTER(InputRecord), D, LPD]),
@@ -294,6 +295,17 @@ def probe(path, argv):
     signal.signal(signal.SIGINT, lambda *_: None)
     api = Win()
     folder = Path(path).parent
+    # CI parents can provide redirected or invalid standard handles even
+    # when this child is attached to a pseudoconsole. Open the console
+    # device explicitly and bind both the Win32 and Python streams.
+    import msvcrt
+    console_in = open("CONIN$", "r", encoding="utf-8")
+    console_out = open("CONOUT$", "w", encoding="utf-8", buffering=1)
+    inp = msvcrt.get_osfhandle(console_in.fileno())
+    out = msvcrt.get_osfhandle(console_out.fileno())
+    for slot, handle in ((-10, inp), (-11, out), (-12, out)):
+        api.check(api.SetStdHandle(slot, handle))
+    sys.stdin, sys.stdout, sys.stderr = console_in, console_out, console_out
     original = api.state()
     seed = os.environ.get("KADR_QA_UNUSUAL","0")
     unusual=seed in ("both","vt_off","1")
@@ -314,15 +326,18 @@ def probe(path, argv):
         before = api.state()
         if unusual and (before["input_mode"] != new_in or before["output_mode"] != new_out):
             raise OSError("test host did not accept unusual mode flags")
-        child = subprocess.Popen(argv)
+        child = subprocess.Popen(argv, stdin=console_in, stdout=console_out, stderr=console_out)
         request = folder / "console-command.json"
         result = folder / "console-command-result.json"
         while child.poll() is None:
             if request.is_file() and not result.exists():
                 command = json.loads(request.read_text(encoding="utf-8"))
-                if set(command) != {"repeat_enter"}:
-                    raise ValueError("probe only supports bounded Enter repeat")
-                api.repeat_enter(command["repeat_enter"])
+                if set(command) == {"repeat_enter"}:
+                    api.repeat_enter(command["repeat_enter"])
+                elif set(command) == {"russian_ctrl"} and command["russian_ctrl"] in ("permission", "cancel"):
+                    api.russian_ctrl(command["russian_ctrl"])
+                else:
+                    raise ValueError("unsupported bounded native key request")
                 result.write_text(json.dumps({"written":2}),encoding="utf-8")
             time.sleep(.025)
         rc = child.returncode
