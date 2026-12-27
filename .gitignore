@@ -1,0 +1,13 @@
+/target/
+/dist/
+*.part
+*.tmp
+.env
+.env.*
+!.env.example
+*.log
+*.exe
+*.mp4
+
+/test-output/
+!fixtures/*.mp4
