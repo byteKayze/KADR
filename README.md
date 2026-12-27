@@ -6,9 +6,9 @@
 
 **Бесплатная программа на Rust для скачивания видео с Kinescope на Windows.**
 
-<a href="downloads/KADR-0.1.6-rc6.exe?raw=true"><img src="docs/download-rc6.svg" width="320" alt="Скачать EXE для Windows x64"></a>
+<a href="https://github.com/byteKayze/KADR/releases/download/v0.1.6-rc6/KADR-0.1.6-rc6.exe"><img src="docs/download-rc6.svg" width="320" alt="Скачать EXE для Windows x64"></a>
 
-[Скачать напрямую](downloads/KADR-0.1.6-rc6.exe?raw=true) · [SHA-256](downloads/SHA256SUMS) · [Сообщить об ошибке](../../issues)
+[Скачать напрямую](https://github.com/byteKayze/KADR/releases/download/v0.1.6-rc6/KADR-0.1.6-rc6.exe) · [Все релизы](https://github.com/byteKayze/KADR/releases/tag/v0.1.6-rc6) · [SHA-256](https://github.com/byteKayze/KADR/releases/download/v0.1.6-rc6/SHA256SUMS) · [Сообщить об ошибке](../../issues)
 
 Rust · Windows x64 · MIT · 0.1.6 RC6
 
