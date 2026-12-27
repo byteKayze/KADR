@@ -1,18 +1,27 @@
 mod tui;
+mod terminal_select;
+mod dashboard_state;
+mod dashboard_render;
+mod dashboard_backend;
+mod dashboard;
+mod console_modes;
+mod hotkeys;
 use directvideo::{Loader, Progress, Error};
-use std::{io::{self,Write,IsTerminal,BufRead}, path::PathBuf, sync::{Arc,atomic::{AtomicBool,Ordering}}, time::Instant};
+use std::{io::{self,Write,IsTerminal}, path::PathBuf, sync::{Arc,atomic::{AtomicBool,Ordering}}, time::Instant};
 
 fn ask(s:&str)->io::Result<String>{
     print!("{s}"); io::stdout().flush()?; let mut line=String::new();
     if io::stdin().read_line(&mut line)?==0{return Err(io::Error::new(io::ErrorKind::UnexpectedEof,"Input closed"));}
     Ok(line.trim().to_owned())
 }
-fn help(){println!("KADR 0.1.6-rc2\n  DirectVideo.exe                     Interactive mode\n  DirectVideo.exe --url URL --out DIR --yes [--official-download]\n  DirectVideo.exe --url KINESCOPE_SHARE --kinescope-quality 720 --out DIR --yes\n  DirectVideo.exe --local-test [--kinescope] [--url LOOPBACK --out DIR --yes]\n\nOnly authorized direct HTTPS MP4, MOV, WebM, MKV or AVI URLs.\nDocumented public Kinescope MP4: 360/480/720/1080/1440/2160p; only if authorized and DRM-free.\nNo page extraction, DRM, cookies, logins or access bypass.");}
+fn help(){println!("KADR 0.1.6-rc6\n  DirectVideo.exe                     Interactive dashboard\n  DirectVideo.exe --legacy-ui         Compatible line/selector mode\n  DirectVideo.exe --url URL --out DIR --yes [--official-download]\n  DirectVideo.exe --url KINESCOPE_SHARE --kinescope-quality 720 --out DIR --yes\n  DirectVideo.exe --local-test [--kinescope] [--url LOOPBACK --out DIR --yes]\n\nOnly authorized direct HTTPS MP4, MOV, WebM, MKV or AVI URLs.\nDocumented public Kinescope MP4: 360/480/720/1080/1440/2160p; only if authorized and DRM-free.\nNo page extraction, DRM, cookies, logins or access bypass.");}
 fn failure_kind(e:&Error)->tui::Failure{match e{
     Error::Input(m) if m.contains("attachment")=>tui::Failure::DownloadDisabled,
     Error::Input(_)=>tui::Failure::InvalidLink,
     Error::Network=>tui::Failure::Network,
     Error::Status(401|403)|Error::DocumentedStatus(401|403)|Error::ProtectedMp4=>tui::Failure::Restricted,
+    Error::DocumentedStatus(404)=>tui::Failure::QualityUnavailable,
+    Error::Status(429)|Error::DocumentedStatus(429)=>tui::Failure::RateLimited,
     Error::Status(_)|Error::DocumentedStatus(_)|Error::DocumentedNetwork|Error::DocumentedDns=>tui::Failure::Network,
     Error::Unsupported|Error::InvalidMp4=>tui::Failure::Unsupported,
     Error::Cancelled=>tui::Failure::Cancelled,
@@ -26,12 +35,19 @@ fn ui_input<T>(waiting:&AtomicBool,cancel:&AtomicBool,read:impl FnOnce()->T)->T{
     waiting.store(true,Ordering::SeqCst);
     let _guard=InputGuard(waiting);
     if cancel.load(Ordering::SeqCst){std::process::exit(130);}
-    read()
+    let result=read();
+    if cancel.load(Ordering::SeqCst){std::process::exit(130);}
+    result
 }
 fn is_kinescope_watch_page(url:&str)->bool{
     url::Url::parse(url).ok().is_some_and(|u|
         matches!(u.host_str(),Some("kinescope.io"|"kinescope.ru"|"kinescope.com"|"www.kinescope.io"|"www.kinescope.ru"|"www.kinescope.com"|"player.kinescope.io"|"player.kinescope.ru"|"player.kinescope.com"))
         && !directvideo::can_use_official_link(url))
+}
+fn default_download_dir()->io::Result<PathBuf>{
+    let home=std::env::var_os(if cfg!(windows){"USERPROFILE"}else{"HOME"});
+    if let Some(dir)=home.map(PathBuf::from).map(|p|p.join("Downloads")).filter(|p|p.is_dir()) {return Ok(dir);}
+    std::env::current_dir()
 }
 fn interactive_once(cancel:&AtomicBool,waiting:&AtomicBool,local_test:bool,force_documented:bool)->Result<Attempt,Box<dyn std::error::Error>>{
     let color=tui::terminal_colors(); let terminal=io::stdout().is_terminal();
@@ -40,49 +56,45 @@ fn interactive_once(cancel:&AtomicBool,waiting:&AtomicBool,local_test:bool,force
     tui::banner(&mut w,color)?;
     let choice=ui_input(waiting,cancel,||if local_test{tui::prompt_url_with_mode(&mut r,&mut w,true)}else{tui::prompt_url(&mut r,&mut w)})?;
     let Some(url)=choice else{return Ok(Attempt::Exit);};
-    if !ui_input(waiting,cancel,||tui::prompt_authorization(&mut r,&mut w))?{writeln!(w,"  Cancelled.")?;return Ok(Attempt::Continue);}
+    if !ui_input(waiting,cancel,||tui::prompt_authorization(&mut r,&mut w))?{writeln!(w,"  Отменено.")?;return Ok(Attempt::Continue);}
     let loader=if local_test{Loader::local_test()?}else{Loader::new()?};
     let documented=force_documented||(!local_test&&directvideo::kinescope::parse_share(&url).is_some());
     let mut result=if documented{
-        writeln!(w,"  Official public Kinescope MP4 route. Only an existing DRM-free quality can be saved.")?;
-        let labels:Vec<_>=std::iter::once("Auto (720p preferred)".to_owned()).chain(directvideo::kinescope::QUALITIES.iter().map(|q|q.label())).collect();
+        let labels:Vec<_>=std::iter::once("Auto (сначала 720p)".to_owned()).chain(directvideo::kinescope::QUALITIES.iter().map(|q|q.label())).collect();
         let qualities:Vec<_>=labels.iter().map(|s|tui::Quality{label:s,bytes:None}).collect();
-        let Some(index)=ui_input(waiting,cancel,||tui::prompt_quality(&mut r,&mut w,"Kinescope authorized direct MP4",&qualities,color))?else{return Ok(Attempt::Exit);};
-        writeln!(w,"  Checking selected quality using official MP4 endpoint...")?;
+        let Some(index)=ui_input(waiting,cancel,||tui::prompt_quality(&mut r,&mut w,"Kinescope",&qualities,color))?else{return Ok(if terminal{Attempt::Continue}else{Attempt::Exit});};
+        writeln!(w,"  Проверяем качество...")?;
         if index==0 { loader.resolve_kinescope_auto(&url,true,cancel) }
         else { loader.resolve_kinescope_mp4(&url,directvideo::kinescope::QUALITIES[index-1],true,cancel) }
     }else{
-        writeln!(w,"  Checking official direct download...")?;
+        writeln!(w,"  Проверяем ссылку...")?;
         loader.resolve(&url,cancel)
     };
     if !documented&&!local_test && matches!(&result,Err(Error::Input(m)) if m.contains("Download button")) && directvideo::can_use_official_link(&url){
-        write!(w,"  Was this exact URL copied from the provider's official Download button? [y/N]: ")?;w.flush()?;
-        let mut answer=String::new();if ui_input(waiting,cancel,||r.read_line(&mut answer))?==0{return Ok(Attempt::Exit);}
-        if matches!(answer.trim().to_ascii_lowercase().as_str(),"y"|"yes"){result=loader.resolve_with_policy(&url,true,cancel);}
+        if ui_input(waiting,cancel,||tui::prompt_official_attachment(&mut r,&mut w))?{result=loader.resolve_with_policy(&url,true,cancel);}
     }
     let resolved=match result{Ok(v)=>v,Err(e)=>{
         tui::show_error(&mut w,failure_kind(&e),color)?;
         if matches!(&e,Error::Input(m) if m.contains("Download button"))&&is_kinescope_watch_page(&url){
-            writeln!(w,"  This Kinescope URL is a watch page, not a downloadable file.")?;
-            writeln!(w,"  If the owner enabled Download, copy its official file link.")?;
-            writeln!(w,"  If Download is unavailable, ask the video owner for the file.")?;
-            writeln!(w,"  KADR does not extract hidden playback streams.")?;
+            writeln!(w,"  Откройте скачивание у владельца или вставьте официальную ссылку на файл.")?;
         }
-        return Err(e.into());
+        if cancel.load(Ordering::SeqCst){return Err(e.into());}
+        if !terminal{eprintln!("ERROR: {e}");}
+        return Ok(Attempt::Continue);
     }};
     let choices:Vec<_>=resolved.variants.iter().map(|v|tui::Quality{label:&v.label,bytes:v.bytes}).collect();
     let it=if documented{let first=resolved.variants.first().ok_or("No downloadable file")?;
-        writeln!(w,"  Available: {} ({})",tui::display_text(&first.label,55),first.bytes.map(tui::bytes).unwrap_or_else(||"size unknown".into()))?;
+        writeln!(w,"  Качество: {} ({})",tui::display_text(&first.label,55),first.bytes.map(tui::bytes).unwrap_or_else(||"размер неизвестен".into()))?;
         0
-    }else{let Some(index)=ui_input(waiting,cancel,||tui::prompt_quality(&mut r,&mut w,&resolved.title,&choices,color))? else{return Ok(Attempt::Exit);};index};
-    let default=std::env::current_dir()?;
-    let Some(dest)=ui_input(waiting,cancel,||tui::prompt_destination(&mut r,&mut w,&default))? else{return Ok(Attempt::Exit);};
+    }else if terminal && choices.len()==1{0}else{let Some(index)=ui_input(waiting,cancel,||tui::prompt_quality(&mut r,&mut w,&resolved.title,&choices,color))? else{return Ok(if terminal{Attempt::Continue}else{Attempt::Exit});};index};
+    let default=default_download_dir()?;
+    let Some(dest)=ui_input(waiting,cancel,||tui::prompt_destination(&mut r,&mut w,&default))? else{return Ok(if terminal{Attempt::Continue}else{Attempt::Exit});};
     let mut renderer=tui::ProgressRenderer::new(&mut w,terminal,color);
     let result=loader.download(&resolved.variants[it],&dest,cancel,|p| { let _=renderer.draw(p.downloaded,p.total);});
     renderer.end()?;
     match result{
         Ok(v)=>tui::show_success(&mut w,&v.path,v.bytes,color)?,
-        Err(e)=>{tui::show_error(&mut w,failure_kind(&e),color)?;return Err(e.into());}
+        Err(e)=>{tui::show_error(&mut w,failure_kind(&e),color)?;if cancel.load(Ordering::SeqCst){return Err(e.into());}if !terminal{eprintln!("ERROR: {e}");}}
     }
     Ok(Attempt::Continue)
 }
@@ -94,21 +106,17 @@ fn interactive(cancel:&AtomicBool,waiting:&AtomicBool,local_test:bool,force_docu
             Err(e)=>{
                 // Keep the result visible. An active transfer interrupt must
                 // exit only after the backend has cleaned up its temporary file.
+                if e.downcast_ref::<io::Error>().is_some_and(|e|e.kind()==io::ErrorKind::Interrupted){std::process::exit(130);}
                 if cancel.load(Ordering::SeqCst){return Err(e);}
-                eprintln!("ERROR: {e}");
+                if !io::stdout().is_terminal(){eprintln!("ERROR: {e}");}
+                else {eprintln!("  [!] Не удалось выполнить операцию. Проверьте ввод или папку.");}
             }
         }
         if cancel.load(Ordering::SeqCst){return Ok(());}
-        loop{
-            print!("\n  Enter / R = try another link | Q = exit: ");io::stdout().flush()?;
-            let mut answer=String::new();
-            if ui_input(waiting,cancel,||io::stdin().read_line(&mut answer))?==0{return Ok(());}
-            match answer.trim().to_ascii_lowercase().as_str(){
-                ""|"r"|"retry"=>break,
-                "q"|"quit"|"exit"=>return Ok(()),
-                _=>println!("  Type R or press Enter to retry; Q to exit."),
-            }
-        }
+        let stdin=io::stdin();let stdout=io::stdout();
+        let mut r=stdin.lock();let mut w=stdout.lock();
+        if !ui_input(waiting,cancel,||tui::prompt_restart(&mut r,&mut w))?{return Ok(());}
+
     }
 }
 fn run()->Result<(),Box<dyn std::error::Error>>{
@@ -119,14 +127,25 @@ fn run()->Result<(),Box<dyn std::error::Error>>{
         c.store(true,Ordering::SeqCst);
         // No network or file transfer runs while interactive input is waiting.
         // On Windows a Ctrl+C handler otherwise leaves ReadConsole blocked.
+        if dashboard::request_interrupt_if_active() || terminal_select::request_interrupt_if_active(){return;}
         if ui.load(Ordering::SeqCst){std::process::exit(130);}
     })?;
     let mut args:Vec<_>=std::env::args().skip(1).collect();
     let local_test=args.iter().any(|s|s=="--local-test");args.retain(|s|s!="--local-test");
     let force_documented=args.iter().any(|s|s=="--kinescope");args.retain(|s|s!="--kinescope");
+    let legacy_ui=args.iter().any(|s|s=="--legacy-ui");args.retain(|s|s!="--legacy-ui");
     if args.iter().any(|a|matches!(a.as_str(),"-h"|"--help")){help();return Ok(());}
     let mut url=String::new(); let mut dir=PathBuf::from("."); let mut yes=false; let mut require_attachment=false; let mut quality=None;
-    if args.is_empty(){return interactive(&cancel,&waiting,local_test,force_documented);}
+    if args.is_empty(){
+        if !legacy_ui && dashboard::is_supported(){
+            match dashboard::run(default_download_dir()?,local_test,force_documented,&cancel){
+                Ok(())=>return Ok(()),
+                Err(e) if e.kind()==io::ErrorKind::Unsupported=>{},
+                Err(e)=>return Err(e.into()),
+            }
+        }
+        return interactive(&cancel,&waiting,local_test,force_documented);
+    }
     let mut it=args.into_iter();
     while let Some(a)=it.next(){match a.as_str(){
         "--url"=>url=it.next().ok_or("--url requires a value")?,
@@ -160,4 +179,4 @@ fn run()->Result<(),Box<dyn std::error::Error>>{
     println!(" Saved    : {}\n Bytes    : {}",downloaded.path.display(),downloaded.bytes);
     Ok(())
 }
-fn main(){if let Err(e)=run(){eprintln!("ERROR: {e}");std::process::exit(1);}}
+fn main(){if let Err(e)=run(){if e.downcast_ref::<io::Error>().is_some_and(|e|e.kind()==io::ErrorKind::Interrupted){std::process::exit(130);}eprintln!("ERROR: {e}");std::process::exit(1);}}

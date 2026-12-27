@@ -1,6 +1,6 @@
 [package]
 name = "directvideo"
-version = "0.1.6-rc2"
+version = "0.1.6-rc6"
 edition = "2021"
 license = "MIT"
 [dependencies]
@@ -9,6 +9,7 @@ native-tls = "0.2"
 ctrlc = "3.4"
 tempfile = "3.20"
 url = "2.5"
+crossterm = { version = "=0.28.1", default-features = false, features = ["events", "windows", "bracketed-paste"] }
 
 [profile.release]
 opt-level = 3

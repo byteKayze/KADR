@@ -23,7 +23,7 @@ class Handler(BaseHTTPRequestHandler):
   self.send_response(200);self.send_header('Content-Type','video/mp4');self.send_header('Content-Length',str(len(data)));self.end_headers()
   if body:self.wfile.write(data)
 def run(url,out,bin=BIN):
- return subprocess.run([str(bin),'--local-test','--kinescope'],input=f'{url}\ny\n\n{out}\nq\n',text=True,capture_output=True,timeout=40)
+ return subprocess.run([str(bin),'--local-test','--kinescope'],input=f'{url}\ny\n\n{out}\nq\n',text=True,encoding="utf-8",capture_output=True,timeout=40)
 with tempfile.TemporaryDirectory() as d:
  d=pathlib.Path(d)
  for i,q in enumerate(QUALS):
@@ -41,7 +41,7 @@ with tempfile.TemporaryDirectory() as d:
   out=d/f'out-{i}';out.mkdir();LOG.clear()
   r=run(f'{base}/case-{i}/',out)
   files=list(out.iterdir())
-  assert r.returncode==0 and '[OK] DOWNLOAD COMPLETE' in r.stdout,(i,r.stdout,r.stderr)
+  assert r.returncode==0 and '[OK] Готово' in r.stdout,(i,r.stdout,r.stderr)
   assert len(files)==1 and files[0].name==f'Kinescope-{q}p-fixture.mp4',(i,files)
   assert files[0].read_bytes()==CASES[f'/case-{i}/{q}p']
   subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-i',str(files[0]),'-f','null','-'],check=True)

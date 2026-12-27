@@ -1,0 +1,33 @@
+{
+  "cases":[
+    {
+      "name":"RC6 redirected Unicode custom output",
+      "mode":"pipe",
+      "args":["--local-test","--kinescope"],
+      "stdin":"{url}\ny\n\n{dest}\nq\n",
+      "expect":["\\[OK\\] Готово"],
+      "requests":[["HEAD","/asset/720p"],["GET","/asset/720p"]],
+      "files":1,"file_names":["Kinescope-720p-fixture.mp4"]
+    },
+    {
+      "name":"RC6 redirected 403 must not fallback",
+      "mode":"pipe",
+      "args":["--local-test","--kinescope"],
+      "stdin":"{url}\ny\n\nq\n",
+      "http_status":{"/asset/720p":403},
+      "expect":["Доступ закрыт"],
+      "absent":["\\[OK\\]"],
+      "requests":[["HEAD","/asset/720p"]],"files":0
+    },
+    {
+      "name":"RC6 redirected 429 must not fallback",
+      "mode":"pipe",
+      "args":["--local-test","--kinescope"],
+      "stdin":"{url}\ny\n\nq\n",
+      "http_status":{"/asset/720p":429},
+      "expect":["Слишком много запросов"],
+      "absent":["\\[OK\\]"],
+      "requests":[["HEAD","/asset/720p"]],"files":0
+    }
+  ]
+}

@@ -7,12 +7,14 @@ DOC_LAST=(pathlib.Path(__file__).parent/'fixtures'/'silent-last.mp4').read_bytes
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.0'
     def log_message(self,*a): pass
+    requests=[]
     doc_requests=[]
     if_range_requests=[]
     cut_done=False
     unsafe_cut_done=False
     weak_cut_done=False
     def do_HEAD(self):
+        Handler.requests.append(('HEAD',self.path))
         if self.path.startswith('/doc/'): self.doc_response(True)
         else:
             self.send_response(405);self.send_header('Content-Length','0');self.end_headers()
@@ -69,6 +71,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             else:self.wfile.write(data)
         except (BrokenPipeError,ConnectionResetError):pass
     def do_GET(self):
+        Handler.requests.append(('GET',self.path))
         if self.path.startswith('/doc/'):return self.doc_response(False)
         path=self.path.split('?')[0]; probe=self.headers.get('Range')=='bytes=0-63'
         if path=='/redirect.mp4':
@@ -114,7 +117,7 @@ class Tests(unittest.TestCase):
         self.temp=tempfile.TemporaryDirectory();self.out=pathlib.Path(self.temp.name)
     def tearDown(self): self.temp.cleanup()
     def cli(self,path,*args):
-        return subprocess.run([str(BIN),'--local-test','--url',self.base+path,'--out',str(self.out),'--yes',*args],capture_output=True,text=True,timeout=25)
+        return subprocess.run([str(BIN),'--local-test','--url',self.base+path,'--out',str(self.out),'--yes',*args],capture_output=True,text=True,encoding="utf-8",timeout=25)
     def failure(self,path,*args):
         r=self.cli(path,*args);self.assertEqual(r.returncode,1,(r.stdout,r.stderr));self.assertIn('ERROR:',r.stderr);self.assertEqual(list(self.out.iterdir()),[])
     def test_hash_and_progress(self):
@@ -136,26 +139,63 @@ class Tests(unittest.TestCase):
         p=self.out/'fixture.mp4';p.write_bytes(b'keep me')
         r=self.cli('/fixture.mp4');self.assertEqual(r.returncode,1,r.stderr);self.assertEqual(p.read_bytes(),b'keep me');self.assertEqual(len(list(self.out.iterdir())),1)
     def test_interactive_decline(self):
-        r=subprocess.run([str(BIN)],input='https://example.invalid/fixture.mp4\nn\n',capture_output=True,text=True,timeout=20)
-        self.assertEqual(r.returncode,0,r.stderr);self.assertIn('Cancelled',r.stdout);self.assertEqual(list(self.out.iterdir()),[])
+        r=subprocess.run([str(BIN)],input='https://example.invalid/fixture.mp4\nn\n',capture_output=True,text=True,encoding="utf-8",timeout=20)
+        self.assertEqual(r.returncode,0,r.stderr);self.assertIn('Отменено.',r.stdout);self.assertEqual(list(self.out.iterdir()),[])
+    def test_interactive_permission_denial_makes_no_http_requests(self):
+        for answer in ['n','нет','']:
+            with self.subTest(answer=answer):
+                before=len(Handler.requests)
+                r=subprocess.run([str(BIN),'--local-test','--kinescope'],input=f'{self.base}/doc/good.mp4\n{answer}\nq\n',capture_output=True,text=True,encoding="utf-8",timeout=10)
+                self.assertEqual(r.returncode,0,r.stderr)
+                self.assertIn('Отменено.',r.stdout)
+                self.assertNotIn('[OK] Готово',r.stdout)
+                self.assertEqual(len(Handler.requests),before)
+                self.assertEqual(list(self.out.iterdir()),[])
+    def test_interactive_invalid_permission_does_not_authorize(self):
+        before=len(Handler.requests)
+        r=subprocess.run([str(BIN),'--local-test','--kinescope'],input=f'{self.base}/doc/good.mp4\nnot-a-yes\nno\nq\n',capture_output=True,text=True,encoding="utf-8",timeout=10)
+        self.assertEqual(r.returncode,0,r.stderr)
+        self.assertIn('Отменено.',r.stdout)
+        self.assertEqual(r.stdout.count('Есть право на скачивание?'),2)
+        self.assertEqual(len(Handler.requests),before)
+        self.assertEqual(list(self.out.iterdir()),[])
+    def test_interactive_quality_cancel_makes_no_http_requests(self):
+        before=len(Handler.requests)
+        r=subprocess.run([str(BIN),'--local-test','--kinescope'],input=f'{self.base}/doc/good.mp4\ny\nq\n',capture_output=True,text=True,encoding="utf-8",timeout=10)
+        self.assertEqual(r.returncode,0,r.stderr)
+        self.assertIn('Auto (сначала 720p)',r.stdout)
+        self.assertNotIn('[OK] Готово',r.stdout)
+        self.assertEqual(len(Handler.requests),before)
+        self.assertEqual(list(self.out.iterdir()),[])
+    def test_interactive_auto_is_default_and_russian_prompt_is_short(self):
+        before=len(Handler.requests)
+        r=subprocess.run([str(BIN),'--local-test','--kinescope'],input=f'{self.base}/doc/good.mp4\nда\n\n{self.out}\nq\n',capture_output=True,text=True,encoding="utf-8",timeout=10)
+        self.assertEqual(r.returncode,0,(r.stdout,r.stderr))
+        self.assertIn('Auto (сначала 720p)',r.stdout)
+        self.assertIn('[OK] Готово',r.stdout)
+        self.assertEqual(r.stdout.count('Есть право на скачивание?'),1)
+        self.assertNotIn('Authorized downloads only',r.stdout)
+        self.assertNotIn('Official public Kinescope MP4 route',r.stdout)
+        self.assertEqual((self.out/'Kinescope-720p-fixture.mp4').read_bytes(),DOC_VIDEO)
+        self.assertEqual(len([r for r in Handler.requests[before:] if r[0]=='HEAD']),1)
     def test_local_requires_switch(self):
-        r=subprocess.run([str(BIN),'--url',self.base+'/fixture.mp4','--out',str(self.out),'--yes'],capture_output=True,text=True,timeout=5)
+        r=subprocess.run([str(BIN),'--url',self.base+'/fixture.mp4','--out',str(self.out),'--yes'],capture_output=True,text=True,encoding="utf-8",timeout=5)
         self.assertEqual(r.returncode,1);self.assertIn('--local-test',r.stderr);self.assertEqual(list(self.out.iterdir()),[])
     def test_interactive_success(self):
-        r=subprocess.run([str(BIN),'--local-test'],input=self.base+'/fixture.mp4\ny\n\n'+str(self.out)+'\n',capture_output=True,text=True,timeout=20)
-        self.assertEqual(r.returncode,0,r.stderr);self.assertIn('[OK] DOWNLOAD COMPLETE',r.stdout)
+        r=subprocess.run([str(BIN),'--local-test'],input=self.base+'/fixture.mp4\ny\n\n'+str(self.out)+'\n',capture_output=True,text=True,encoding="utf-8",timeout=20)
+        self.assertEqual(r.returncode,0,r.stderr);self.assertIn('[OK] Готово',r.stdout)
         self.assertEqual((self.out/'fixture.mp4').read_bytes(),SYN)
     def test_share_page_preflight(self):
-        r=subprocess.run([str(BIN),'--url','https://kinescope.io/SyntheticTestCaseExample12345','--out',str(self.out),'--yes'],capture_output=True,text=True,timeout=5)
+        r=subprocess.run([str(BIN),'--url','https://kinescope.io/SyntheticTestCaseExample12345','--out',str(self.out),'--yes'],capture_output=True,text=True,encoding="utf-8",timeout=5)
         self.assertEqual(r.returncode,1,(r.stdout,r.stderr));self.assertIn('Official downloadable attachment is required',r.stderr);self.assertEqual(list(self.out.iterdir()),[])
     def test_manifest_preflight(self):
-        r=subprocess.run([str(BIN),'--url','https://media.example.com/stream.m3u8','--out',str(self.out),'--yes'],capture_output=True,text=True,timeout=5)
+        r=subprocess.run([str(BIN),'--url','https://media.example.com/stream.m3u8','--out',str(self.out),'--yes'],capture_output=True,text=True,encoding="utf-8",timeout=5)
         self.assertEqual(r.returncode,1,(r.stdout,r.stderr));self.assertIn('Not a direct',r.stderr);self.assertEqual(list(self.out.iterdir()),[])
     def test_nonliteral_localhost_rejected(self):
-        r=subprocess.run([str(BIN),'--local-test','--url','http://127.1:8000/fixture.mp4','--out',str(self.out),'--yes'],capture_output=True,text=True,timeout=5)
+        r=subprocess.run([str(BIN),'--local-test','--url','http://127.1:8000/fixture.mp4','--out',str(self.out),'--yes'],capture_output=True,text=True,encoding="utf-8",timeout=5)
         self.assertEqual(r.returncode,1,(r.stdout,r.stderr));self.assertIn('HTTPS required',r.stderr);self.assertEqual(list(self.out.iterdir()),[])
     def doc(self,path,*args):
-        return subprocess.run([str(BIN),'--local-test','--kinescope-quality','720','--url',self.base+path,'--out',str(self.out),'--yes',*args],capture_output=True,text=True,timeout=25)
+        return subprocess.run([str(BIN),'--local-test','--kinescope-quality','720','--url',self.base+path,'--out',str(self.out),'--yes',*args],capture_output=True,text=True,encoding="utf-8",timeout=25)
     def doc_success(self,path,expected):
         r=self.doc(path);self.assertEqual(r.returncode,0,(r.stdout,r.stderr))
         self.assertEqual((self.out/'Kinescope-720p-fixture.mp4').read_bytes(),expected)
@@ -216,49 +256,51 @@ class Tests(unittest.TestCase):
     def test_doc_html(self):self.doc_failure('/doc/html.mp4')
     def test_doc_redirect_outside(self):self.doc_failure('/doc/redirect.mp4')
     def test_doc_interactive(self):
-        r=subprocess.run([str(BIN),'--local-test','--kinescope'],input=self.base+'/doc/good.mp4\ny\n\n'+str(self.out)+'\nq\n',capture_output=True,text=True,timeout=25)
-        self.assertEqual(r.returncode,0,(r.stdout,r.stderr));self.assertIn('Auto (720p preferred)',r.stdout);self.assertIn('[OK] DOWNLOAD COMPLETE',r.stdout)
+        r=subprocess.run([str(BIN),'--local-test','--kinescope'],input=self.base+'/doc/good.mp4\ny\n\n'+str(self.out)+'\nq\n',capture_output=True,text=True,encoding="utf-8",timeout=25)
+        self.assertEqual(r.returncode,0,(r.stdout,r.stderr));self.assertIn('Auto (сначала 720p)',r.stdout);self.assertIn('[OK] Готово',r.stdout)
         self.assertEqual((self.out/'Kinescope-720p-fixture.mp4').read_bytes(),DOC_VIDEO)
     def test_own_share_quality_menu_cancel_no_request(self):
-        r=subprocess.run([str(BIN)],input='https://kinescope.io/SyntheticTestCaseExample12345\ny\nq\n',capture_output=True,text=True,timeout=5)
+        r=subprocess.run([str(BIN)],input='https://kinescope.io/SyntheticTestCaseExample12345\ny\nq\n',capture_output=True,text=True,encoding="utf-8",timeout=5)
         self.assertEqual(r.returncode,0,(r.stdout,r.stderr))
-        self.assertIn('Official public Kinescope MP4 route',r.stdout);self.assertIn('Auto (720p preferred)',r.stdout)
-        self.assertNotIn('Checking selected quality',r.stdout);self.assertNotIn('[OK]',r.stdout)
+        self.assertNotIn('Official public Kinescope MP4 route',r.stdout);self.assertIn('Auto (сначала 720p)',r.stdout)
+        self.assertNotIn('Проверяем качество',r.stdout);self.assertNotIn('[OK]',r.stdout)
     def test_interactive_watch_page_retry(self):
         page='https://kinescope.io/opaque-watch-id'
-        r=subprocess.run([str(BIN)],input=page+'\ny\nr\n'+page+'\ny\nq\n',capture_output=True,text=True,timeout=10)
+        r=subprocess.run([str(BIN)],input=page+'\ny\nr\n'+page+'\ny\nq\n',capture_output=True,text=True,encoding="utf-8",timeout=10)
         self.assertEqual(r.returncode,0,(r.stdout,r.stderr))
-        self.assertEqual(r.stdout.count('This Kinescope URL is a watch page, not a downloadable file.'),2)
-        self.assertEqual(r.stdout.count('Enter / R = try another link | Q = exit:'),2)
-        self.assertIn('KADR does not extract hidden playback streams.',r.stdout)
+        self.assertEqual(r.stdout.count('Откройте скачивание у владельца или вставьте официальную ссылку на файл.'),2)
+        self.assertEqual(r.stdout.count('Enter/R - ещё | Q - выход:'),2)
+        self.assertNotIn('KADR does not extract hidden playback streams.',r.stdout)
+        self.assertNotIn('If Download is unavailable',r.stdout)
+        self.assertNotIn('Authorized downloads only',r.stdout)
         self.assertEqual(list(self.out.iterdir()),[])
     def test_interactive_watch_page_waits(self):
         page='https://kinescope.io/opaque-watch-id'
-        p=subprocess.Popen([str(BIN)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,bufsize=1)
+        p=subprocess.Popen([str(BIN)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,encoding="utf-8",bufsize=1)
         output=[]
         t=threading.Thread(target=lambda: [output.append(c) for c in iter(lambda:p.stdout.read(1),'')],daemon=True);t.start()
         try:
             p.stdin.write(page+'\ny\n');p.stdin.flush()
             for _ in range(100):
-                if 'Enter / R = try another link | Q = exit:' in ''.join(output):break
+                if 'Enter/R - ещё | Q - выход:' in ''.join(output):break
                 if p.poll() is not None:break
                 time.sleep(.025)
             self.assertIsNone(p.poll(),''.join(output))
-            self.assertIn('DOWNLOAD NOT AVAILABLE',''.join(output))
-            self.assertIn('Enter / R = try another link | Q = exit:',''.join(output))
+            self.assertIn('Скачивание недоступно',''.join(output))
+            self.assertIn('Enter/R - ещё | Q - выход:',''.join(output))
             p.stdin.write('q\n');p.stdin.flush();self.assertEqual(p.wait(timeout=5),0)
             t.join(timeout=2)
         finally:
             if p.poll() is None:p.kill();p.wait(timeout=5)
             p.stdin.close();p.stdout.close();p.stderr.close()
     def test_interactive_success_then_reject(self):
-        r=subprocess.run([str(BIN),'--local-test'],input=self.base+'/fixture.mp4\ny\n\n'+str(self.out)+'\n\n'+self.base+'/denied.mp4\ny\nq\n',capture_output=True,text=True,timeout=20)
-        self.assertEqual(r.returncode,0,(r.stdout,r.stderr));self.assertIn('[OK] DOWNLOAD COMPLETE',r.stdout)
-        self.assertEqual(r.stdout.count('Enter / R = try another link | Q = exit:'),2)
-        self.assertIn('ACCESS RESTRICTED',r.stdout);self.assertEqual((self.out/'fixture.mp4').read_bytes(),SYN)
+        r=subprocess.run([str(BIN),'--local-test'],input=self.base+'/fixture.mp4\ny\n\n'+str(self.out)+'\n\n'+self.base+'/denied.mp4\ny\nq\n',capture_output=True,text=True,encoding="utf-8",timeout=20)
+        self.assertEqual(r.returncode,0,(r.stdout,r.stderr));self.assertIn('[OK] Готово',r.stdout)
+        self.assertEqual(r.stdout.count('Enter/R - ещё | Q - выход:'),2)
+        self.assertIn('Доступ закрыт',r.stdout);self.assertEqual((self.out/'fixture.mp4').read_bytes(),SYN)
     @unittest.skipIf(os.name=='nt','Windows CTRL_BREAK requires dedicated console fixture runner')
     def test_interactive_ctrlc_idle(self):
-        p=subprocess.Popen([str(BIN)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+        p=subprocess.Popen([str(BIN)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,encoding="utf-8")
         try:
             time.sleep(.20);p.send_signal(signal.SIGINT);p.wait(timeout=6);o,e=p.communicate()
             self.assertEqual(p.returncode,130,(o,e))
@@ -266,7 +308,7 @@ class Tests(unittest.TestCase):
             if p.poll() is None:p.kill();p.wait(timeout=5)
     @unittest.skipIf(os.name=='nt','Windows CTRL_BREAK requires dedicated console fixture runner')
     def test_interactive_ctrlc_transfer(self):
-        p=subprocess.Popen([str(BIN),'--local-test'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+        p=subprocess.Popen([str(BIN),'--local-test'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,encoding="utf-8")
         try:
             p.stdin.write(self.base+'/slow.mp4\ny\n\n'+str(self.out)+'\n');p.stdin.flush()
             for _ in range(120):
@@ -275,12 +317,12 @@ class Tests(unittest.TestCase):
             self.assertTrue(list(self.out.iterdir()),'never started writing')
             p.send_signal(signal.SIGINT);o,e=p.communicate(timeout=14)
             self.assertEqual(p.returncode,1,(o,e));self.assertIn('Cancelled',e);self.assertEqual(list(self.out.iterdir()),[])
-            self.assertNotIn('Enter / R = try another link | Q = exit:',o)
+            self.assertNotIn('Enter/R - ещё | Q - выход:',o)
         finally:
             if p.poll() is None:p.kill();p.wait(timeout=5)
     @unittest.skipIf(os.name=='nt','Windows CTRL_BREAK requires dedicated console fixture runner')
     def test_cancel(self):
-        p=subprocess.Popen([str(BIN),'--local-test','--url',self.base+'/slow.mp4','--out',str(self.out),'--yes'],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+        p=subprocess.Popen([str(BIN),'--local-test','--url',self.base+'/slow.mp4','--out',str(self.out),'--yes'],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,encoding="utf-8")
         for _ in range(80):
             if list(self.out.iterdir()):break
             time.sleep(.025)
