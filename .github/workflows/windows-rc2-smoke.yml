@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/windows-rc2-smoke.yml"
       - "tests/windows-smoke.py"
+      - "tests/windows-public-https.py"
+      - "fixtures/silent-last.mp4"
       - "downloads/KADR-0.1.6-rc2.exe"
       - "fixtures/silent.mp4"
   workflow_dispatch:
@@ -28,4 +30,10 @@ jobs:
         working-directory: repo
         run: |
           python tests/windows-smoke.py downloads/KADR-0.1.6-rc2.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify two public HTTPS originals (not Kinescope)
+        shell: pwsh
+        working-directory: repo
+        run: |
+          python tests/windows-public-https.py downloads/KADR-0.1.6-rc2.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
