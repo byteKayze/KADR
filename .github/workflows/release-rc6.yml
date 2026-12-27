@@ -1,0 +1,60 @@
+name: Publish verified KADR RC6
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/release-rc6.yml"]
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: publish-kadr-rc6
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'byteKayze/KADR' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Fetch and verify exact accepted Windows EXE
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir release
+          curl --fail --silent --show-error --location 'https://raw.githubusercontent.com/byteKayze/KADR/41632c979e095b6aebc8af8ed150658fd36a9c40/downloads/KADR-0.1.6-rc6.exe' -o release/KADR-0.1.6-rc6.exe
+          printf '%s  %s\n' '1aa09e480f4ee3122912156e83e316d1a41d38df0a09aae5a303ccce483c9750' 'KADR-0.1.6-rc6.exe' > release/SHA256SUMS
+          (cd release && sha256sum --check SHA256SUMS)
+      - name: Create public pre-release with exact EXE and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=v0.1.6-rc6
+          repo=byteKayze/KADR
+          if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
+            echo "Release already exists; do not overwrite any asset."
+          else
+            cat > release-notes.md <<'NOTES'
+          КАДР / KADR 0.1.6 RC6 — бесплатная нативная программа для Windows x64 на Rust.
+
+          - Единая консольная панель с мышью, клавиатурой, прогрессом и отменой.
+          - [Windows CI](https://github.com/byteKayze/KADR/actions/runs/52164277208): 82/82 Rust, 11/11 ConPTY, 3/3 CLI, 2/2 собственных публичных HTTPS MP4.
+          - Проверка двух внешних ссылок Kinescope независимо не подтверждена. Скачивайте только разрешённые материалы.
+          - EXE проверен SHA-256; установщик не нужен. MIT и лицензии зависимостей доступны в исходниках.
+          NOTES
+            gh release create "$tag" release/KADR-0.1.6-rc6.exe release/SHA256SUMS --repo "$repo" --target 41632c979e095b6aebc8af8ed150658fd36a9c40 --title "KADR 0.1.6 RC6" --notes-file release-notes.md --prerelease --latest=false
+          fi
+          gh release view "$tag" --repo "$repo" --json isDraft,isPrerelease,tagName,url,assets
+      - name: Download the public Release asset and verify SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir verified
+          base=https://github.com/byteKayze/KADR/releases/download/v0.1.6-rc6
+          curl --fail --silent --show-error --location "$base/KADR-0.1.6-rc6.exe" -o verified/KADR-0.1.6-rc6.exe
+          curl --fail --silent --show-error --location "$base/SHA256SUMS" -o verified/SHA256SUMS
+          cmp release/SHA256SUMS verified/SHA256SUMS
+          (cd verified && sha256sum --check SHA256SUMS)
+          cmp release/KADR-0.1.6-rc6.exe verified/KADR-0.1.6-rc6.exe
+          echo "Verified public release asset."
