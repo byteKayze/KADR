@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img"><title>КАДР</title><g>
+  <rect x="17" y="13" width="222" height="230" rx="58" fill="#26294F"/>
+  <rect x="31" y="27" width="194" height="202" rx="46" fill="#AFA9FF"/>
+  <path d="M56 77A17 17 0 0 1 73 60H183A17 17 0 0 1 200 77V159A17 17 0 0 1 183 176H156L128 204L100 176H73A17 17 0 0 1 56 159Z" fill="#202444"/>
+  <path d="M85 79H171A10 10 0 0 1 181 89V143A10 10 0 0 1 171 153H85A10 10 0 0 1 75 143V89A10 10 0 0 1 85 79Z" fill="#E8E9FC"/>
+  <path d="M122 95H134V118H151L128 143L105 118H122Z" fill="#202444"/>
+  <path d="M78 192H93M163 192H178" stroke="#26294F" stroke-width="6" stroke-linecap="round"/>
+</g></svg>

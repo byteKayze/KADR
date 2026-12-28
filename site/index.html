@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ru" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0e1018">
+  <meta name="description" content="КАДР — бесплатный MP4-загрузчик для Windows. Открытый исходный код на Rust, один EXE и удобный консольный интерфейс.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="КАДР — бесплатный MP4-загрузчик">
+  <meta property="og:description" content="Один EXE. Без установки и подписки. Для Windows x64.">
+  <link rel="icon" href="assets/kadr-icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
+  <title>КАДР — бесплатный загрузчик видео</title>
+</head>
+<body>
+  <a class="skip" href="#main">К содержанию</a>
+  <header class="header wrap">
+    <a class="wordmark" href="#" aria-label="КАДР, начало страницы">
+      <img src="assets/kadr-icon.svg" width="40" height="40" alt="">
+      <span>КАДР<span class="brand-dot">.</span></span>
+    </a>
+    <nav aria-label="Навигация">
+      <a class="nav-link" href="#how">Как пользоваться</a>
+      <a class="nav-link source-link" href="https://github.com/byteKayze/KADR" rel="noopener noreferrer">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .75a11.25 11.25 0 0 0-3.56 21.92c.57.1.77-.24.77-.54v-2.1c-3.15.69-3.82-1.34-3.82-1.34-.52-1.31-1.26-1.66-1.26-1.66-1.03-.7.08-.69.08-.69 1.14.08 1.74 1.17 1.74 1.17 1.01 1.73 2.64 1.23 3.28.94.1-.73.39-1.23.72-1.51-2.51-.29-5.15-1.26-5.15-5.57 0-1.23.44-2.23 1.16-3.02-.12-.29-.5-1.44.11-2.98 0 0 .95-.3 3.09 1.15a10.7 10.7 0 0 1 5.63 0c2.14-1.45 3.08-1.15 3.08-1.15.62 1.54.24 2.69.12 2.98.72.79 1.16 1.79 1.16 3.02 0 4.32-2.64 5.28-5.16 5.57.41.36.77 1.04.77 2.1v3.09c0 .3.2.65.78.54A11.25 11.25 0 0 0 12 .75Z"/></svg> GitHub <span aria-hidden="true">↗</span>
+      </a>
+    </nav>
+  </header>
+  <main id="main">
+    <section class="hero wrap" aria-labelledby="headline">
+      <div class="hero-content">
+        <p class="eyebrow"><span class="dot"></span> Открытый исходный код <span class="separator">/</span> Windows x64</p>
+        <h1 id="headline">Твой видеофайл.<br><span>Без лишнего.</span></h1>
+        <p class="lead">КАДР — бесплатный загрузчик видео с Kinescope на Rust. Один EXE, понятное меню и сохранение разрешённых MP4 прямо на компьютер.</p>
+        <div class="actions">
+          <a class="button primary" href="https://github.com/byteKayze/KADR/releases/download/v0.1.6-rc6/KADR-0.1.6-rc6.exe">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+            <span>Скачать КАДР<small>Windows x64 · 1,1 МБ</small></span><span class="arrow" aria-hidden="true">↗</span>
+          </a>
+          <a class="button secondary" href="https://github.com/byteKayze/KADR">Исходники <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="release-line">
+          <span class="chip">v0.1.6 RC6</span><span>Бесплатно · MIT · без установки</span>
+        </div>
+      </div>
+      <figure class="terminal" aria-labelledby="terminal-caption">
+        <div class="terminal-head">
+          <div class="terminal-title"><span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>КАДР</span></div>
+          <span class="terminal-live"><span></span> LIVE UI</span>
+        </div>
+        <div class="preview-tabs" role="group" aria-label="Скриншоты интерфейса">
+          <button type="button" class="view-tab" data-view="main" aria-pressed="true" aria-controls="terminal-main">Главное меню</button>
+          <button type="button" class="view-tab" data-view="quality" aria-pressed="false" aria-controls="terminal-quality">Выбор качества</button>
+        </div>
+        <div class="terminal-screen">
+          <a id="terminal-main" class="screen-link" href="assets/terminal-main.webp" target="_blank" rel="noopener" aria-label="Открыть главное меню в полном размере">
+            <img src="assets/terminal-main.webp" alt="Реальный интерфейс КАДР RC6: ссылка, качество, папка, подтверждение права на скачивание и кнопки Скачать и Выход." width="1587" height="696" decoding="async" fetchpriority="high">
+          </a>
+          <a id="terminal-quality" class="screen-link" href="assets/terminal-quality.webp" target="_blank" rel="noopener" aria-label="Открыть меню качества в полном размере" hidden>
+            <img src="assets/terminal-quality.webp" alt="Реальное меню качества КАДРа: Auto, 360p, 480p, 720p, 1080p, 1440p и 2160p." width="1587" height="696" decoding="async" loading="lazy">
+          </a>
+        </div>
+        <figcaption id="terminal-caption">Фактический терминал RC6 · Linux-сборка из тех же исходников. <span>Нажми, чтобы увеличить.</span></figcaption>
+        <noscript><p class="noscript"><a href="assets/terminal-quality.webp">Скриншот выбора качества</a></p></noscript>
+      </figure>
+    </section>
+
+    <section class="features wrap" aria-label="Возможности">
+      <article class="feature"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H4v18h16V7l-4-4H8m8 0v5h4M8 15h8"/></svg></div><div><h2>Один файл</h2><p>Нативный EXE для Windows. Никаких установщиков и подписок.</p></div></article>
+      <article class="feature"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/><circle cx="9" cy="7" r="2" fill="#171c26"/><circle cx="15" cy="12" r="2" fill="#171c26"/><circle cx="8" cy="17" r="2" fill="#171c26"/></svg></div><div><h2>Выбор качества</h2><p>Auto предпочитает 720p. Можно выбрать доступное качество вручную.</p></div></article>
+      <article class="feature"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4 3.4 7 8 9 4.6-2 8-5 8-9V6l-8-3Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg></div><div><h2>Целостность MP4</h2><p>Проверка содержимого и защита от смешивания частей разных версий файла.</p></div></article>
+    </section>
+
+    <section class="how wrap" id="how">
+      <div class="section-title"><p class="eyebrow"><span class="dot"></span> 3 шага</p><h2>От ссылки до файла</h2></div>
+      <ol class="steps">
+        <li><span class="step-number">01</span><h3>Запусти EXE</h3><p>Скачай КАДР для Windows x64 и открой файл. Установка не нужна.</p></li>
+        <li><span class="step-number">02</span><h3>Вставь ссылку</h3><p>Выбери качество и папку. Подтверди, что у тебя есть право сохранить видео.</p></li>
+        <li><span class="step-number">03</span><h3>Нажми «Скачать»</h3><p>Управляй мышью или клавиатурой. Esc отменяет загрузку.</p></li>
+      </ol>
+    </section>
+
+    <section class="info wrap" aria-labelledby="info-heading">
+      <div>
+        <p class="eyebrow"><span class="dot"></span> Прозрачная разработка</p>
+        <h2 id="info-heading">Открытая тестовая сборка.</h2>
+        <p>RC6 — тестовый релиз. Два реальных Kinescope-скачивания для точной сборки пока не подтверждены независимой проверкой. <a href="https://github.com/byteKayze/KADR/releases/tag/v0.1.6-rc6">Подробности релиза ↗</a></p>
+      </div>
+      <div class="verification">
+        <details>
+          <summary>Проверить SHA-256 файла</summary>
+          <div class="hash-content"><code id="checksum">1aa09e480f4ee3122912156e83e316d1a41d38df0a09aae5a303ccce483c9750</code><button type="button" class="copy" id="copy-hash" hidden>Копировать</button><span id="copy-status" role="status" aria-live="polite"></span></div>
+          <a href="https://github.com/byteKayze/KADR/releases/download/v0.1.6-rc6/SHA256SUMS">Скачать SHA256SUMS ↗</a>
+        </details>
+        <details>
+          <summary>Какие ссылки поддерживаются?</summary>
+          <p>Документированные прямые ссылки Kinescope и доступные для сохранения HTTPS-файлы. КАДР не обходит DRM, авторизацию или ограничения доступа. Сохраняй только видео, на которое у тебя есть разрешение.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+  <footer class="footer wrap">
+    <a class="wordmark small" href="#" aria-label="КАДР, наверх"><img src="assets/kadr-icon.svg" width="28" height="28" alt=""><span>КАДР<span class="brand-dot">.</span></span></a>
+    <div class="footer-links"><a href="https://github.com/byteKayze/KADR">GitHub ↗</a><a href="https://github.com/byteKayze/KADR/issues">Сообщить об ошибке ↗</a><a href="https://github.com/byteKayze/KADR/blob/v0.1.6-rc6/LICENSE">MIT ↗</a></div>
+    <span>Rust · Windows x64</span>
+  </footer>
+</body>
+</html>
