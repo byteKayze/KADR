@@ -275,10 +275,7 @@ impl Loader {
         }
         if signature.len()!=12||!total.is_none_or(|t|t==done){return Err(Error::InvalidMp4);}
         check_cancel(cancel)?;
-        mp4::validate_clear_mp4(temp.as_file_mut(),done,cancel).map_err(|e|match e{
-            mp4::Mp4Error::Protected=>Error::ProtectedMp4,mp4::Mp4Error::Cancelled=>Error::Cancelled,
-            mp4::Mp4Error::Io(e)=>Error::Io(e),mp4::Mp4Error::Invalid|mp4::Mp4Error::Unsupported=>Error::InvalidMp4,
-        })?;
+        validate_mp4(temp.as_file_mut(),done,cancel)?;
         temp.as_file().sync_all()?;check_cancel(cancel)?;
         temp.persist_noclobber(&target).map_err(|e|if e.error.kind()==io::ErrorKind::AlreadyExists{Error::Exists}else{Error::Io(e.error)})?;
         Ok(Downloaded{path:target,bytes:done})
@@ -326,11 +323,23 @@ impl Loader {
         }
         if total.is_some_and(|t|t!=done) || variant.bytes.is_some_and(|t|t!=done) {return Err(Error::Changed);}
         check_cancel(cancel)?;
+        // A valid magic prefix and HTTP length do not establish that an MP4
+        // is playable or clear. Apply the same fail-closed validator to all
+        // MP4 downloads before publishing the temporary file.
+        if mime=="video/mp4" {validate_mp4(temp.as_file_mut(),done,cancel)?;}
         temp.as_file().sync_all()?;
         check_cancel(cancel)?;
         temp.persist_noclobber(&target).map_err(|e|if e.error.kind()==io::ErrorKind::AlreadyExists{Error::Exists}else{Error::Io(e.error)})?;
         Ok(Downloaded{path:target,bytes:done})
     }
+}
+fn validate_mp4(file:&mut fs::File,bytes:u64,cancel:&AtomicBool)->Result<()> {
+    mp4::validate_clear_mp4(file,bytes,cancel).map_err(|e|match e{
+        mp4::Mp4Error::Protected=>Error::ProtectedMp4,
+        mp4::Mp4Error::Cancelled=>Error::Cancelled,
+        mp4::Mp4Error::Io(e)=>Error::Io(e),
+        mp4::Mp4Error::Invalid|mp4::Mp4Error::Unsupported=>Error::InvalidMp4,
+    })
 }
 fn map_policy(e:resolver::ResolveError)->Error{
     use resolver::ResolveError::*;

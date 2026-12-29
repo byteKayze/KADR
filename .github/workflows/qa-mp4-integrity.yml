@@ -1,0 +1,57 @@
+name: KADR MP4 integrity candidate (Windows)
+on:
+  push:
+    branches: [qa/mp4-integrity]
+    paths:
+      - '.github/workflows/qa-mp4-integrity.yml'
+      - 'Cargo.*'
+      - 'src/**'
+      - 'test_cli.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-source-candidate:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - name: Fetch exact candidate commit
+        shell: pwsh
+        run: |
+          git clone --quiet https://github.com/byteKayze/KADR.git repo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Set-Location repo
+          git checkout --quiet --detach $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Commit mismatch' }
+      - name: Build and verify locked source
+        working-directory: repo
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.101.0 --profile minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +1.101.0 test --locked --all-targets
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +1.101.0 build --locked --release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-FileHash target/release/directvideo.exe -Algorithm SHA256
+      - name: Generic MP4 CLI regression and native console
+        working-directory: repo
+        shell: pwsh
+        run: |
+          $exe = 'target/release/directvideo.exe'
+          $sha = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          python -X utf8 test_cli.py $exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -X utf8 test_10_auto.py $exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -X utf8 tests/windows-rc6/test_screen_gate.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./tests/windows-rc6/run-win.ps1 -Binary $exe -Fixture fixtures/silent.mp4 -Artifacts mp4-candidate-evidence -ExpectedSha $sha
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Store candidate (CI artifact, not release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: KADR-MP4-validation-Windows-x64-candidate
+          path: repo/target/release/directvideo.exe
+          if-no-files-found: error

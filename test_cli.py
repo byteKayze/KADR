@@ -1,9 +1,12 @@
 import hashlib, http.server, os, pathlib, signal, subprocess, sys, tempfile, threading, time, unittest, struct
 BIN = pathlib.Path(sys.argv.pop(1)).absolute()
-SYN = b"\x00\x00\x00\x18ftypisom" + bytes(range(256))*1024
-SLOW = SYN * 32
 DOC_VIDEO=(pathlib.Path(__file__).parent/'fixtures'/'silent.mp4').read_bytes()
 DOC_LAST=(pathlib.Path(__file__).parent/'fixtures'/'silent-last.mp4').read_bytes()
+def free_box(payload_size):
+    return struct.pack('>I4s',8+payload_size,b'free')+bytes(payload_size)
+# Real author-created silent MP4; padding remains a valid top-level box.
+SYN = DOC_VIDEO + free_box(256*1024)
+SLOW = DOC_VIDEO + free_box(8*1024*1024)
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.0'
     def log_message(self,*a): pass
@@ -84,6 +87,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         typ='video/mp4'
         if path=='/html.mp4': data=b'<html>not a direct downloadable video</html>';typ='text/html'
         if path=='/fake.mp4': data=b'x'*4096
+        if path=='/fake-ftyp.mp4':data=b'\x00\x00\x00\x18ftypisom'+bytes(120)
+        if path=='/damaged-mp4.mp4':data=DOC_VIDEO[:-17]
+        if path=='/clear-last.mp4':data=DOC_LAST
+        if path=='/protected-marker.mp4':data=DOC_VIDEO+struct.pack('>I4s',12,b'pssh')+bytes(4)
         if path=='/wrong.webm': typ='video/webm'
         if path=='/bad-range.mp4' and probe:
             self.send_response(206);self.send_header('Content-Type','video/mp4');self.send_header('Content-Length','64')
@@ -130,6 +137,14 @@ class Tests(unittest.TestCase):
     def test_denial(self):self.failure('/denied.mp4')
     def test_html(self):self.failure('/html.mp4')
     def test_wrong_magic(self):self.failure('/fake.mp4')
+    def test_generic_mp4_rejects_fake_ftyp(self):self.failure('/fake-ftyp.mp4')
+    def test_generic_mp4_rejects_truncated_file_with_matching_http_length(self):self.failure('/damaged-mp4.mp4')
+    def test_generic_mp4_rejects_protection_marker_even_with_attachment(self):
+        self.failure('/protected-marker.mp4','--require-attachment')
+    def test_generic_mp4_accepts_moov_last(self):
+        r=self.cli('/clear-last.mp4')
+        self.assertEqual(r.returncode,0,r.stderr)
+        self.assertEqual((self.out/'clear-last.mp4').read_bytes(),DOC_LAST)
     def test_wrong_mime(self):self.failure('/wrong.webm')
     def test_bad_range(self):self.failure('/bad-range.mp4')
     def test_truncate(self):self.failure('/truncated.mp4')
