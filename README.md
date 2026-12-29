@@ -8,7 +8,7 @@
 
 <a href="https://github.com/byteKayze/KADR/releases/download/v0.1.6-rc6/KADR-0.1.6-rc6.exe"><img src="docs/download-rc6.svg" width="320" alt="Скачать EXE для Windows x64"></a>
 
-[Сайт КАДР](https://kadr-two-eta.vercel.app/) · [Скачать напрямую](https://github.com/byteKayze/KADR/releases/download/v0.1.6-rc6/KADR-0.1.6-rc6.exe) · [Все релизы](https://github.com/byteKayze/KADR/releases/tag/v0.1.6-rc6) · [SHA-256](https://github.com/byteKayze/KADR/releases/download/v0.1.6-rc6/SHA256SUMS) · [Сообщить об ошибке](../../issues)
+[Сайт КАДР](https://kadr-two-eta.vercel.app/) · [Скачать напрямую](https://github.com/byteKayze/KADR/releases/download/v0.1.6-rc6/KADR-0.1.6-rc6.exe) · [Все релизы](https://github.com/byteKayze/KADR/releases) · [SHA-256](https://github.com/byteKayze/KADR/releases/download/v0.1.6-rc6/SHA256SUMS) · [Сообщить об ошибке](../../issues)
 
 Rust · Windows x64 · MIT · 0.1.6 RC6
 
@@ -63,7 +63,7 @@ KADR-0.1.6-rc6.exe --url <URL> --out <ПАПКА> --yes
 
 Для разрешённой Kinescope-ссылки укажите `--kinescope-quality 720`. Качество Auto доступно в интерактивном меню. Флаг `--yes` означает, что право на скачивание уже подтверждено.
 
-При ошибке откройте [issue](../../issues) и укажите версию Windows, версию программы и текст ошибки без приватных ссылок, токенов или cookies.
+При ошибке откройте [issue](../../issues) и укажите версию Windows и КАДР, выбранное качество, шаг, на котором произошёл сбой, и очищенный от личных данных текст ошибки. Не публикуйте приватные ссылки, токены, cookies, заголовки авторизации или личные пути к файлам.
 
 ---
 
